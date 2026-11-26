@@ -15,3 +15,16 @@ trivy_ignore_file: "{{ project_root }}/.trivyignore"
 trivy_severity: "HIGH,CRITICAL"
 trivy_scanners: "vuln"
 trivy_ignore_unfixed: false
+
+# Local private registry settings (credentials via Ansible Vault or env vars; never plaintext)
+registry_host: "localhost:5000"
+registry_container_name: "local-registry"
+registry_image: "registry:2"
+registry_port: 5000
+registry_data_volume: "local-registry-data"
+registry_auth_enabled: false
+registry_username: "{{ vault_registry_username | default(lookup('env', 'REGISTRY_USERNAME'), true) }}"
+registry_password: "{{ vault_registry_password | default(lookup('env', 'REGISTRY_PASSWORD'), true) }}"
+
+# Approval gate settings
+approval_log_file: "{{ reports_dir }}/approval_log.csv"

@@ -1,0 +1,11 @@
+---
+# Default variables for the registry role
+registry_host: "localhost:5000"
+registry_container_name: "local-registry"
+registry_image: "registry:2"
+registry_port: 5000
+registry_data_volume: "local-registry-data"
+registry_auth_enabled: false
+registry_auth_dir: "/tmp/local-registry-auth"
+registry_username: "{{ vault_registry_username | default(lookup('env', 'REGISTRY_USERNAME'), true) }}"
+registry_password: "{{ vault_registry_password | default(lookup('env', 'REGISTRY_PASSWORD'), true) }}"

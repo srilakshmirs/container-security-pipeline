@@ -1,0 +1,114 @@
+---
+# Tasks for evaluating Trivy scan results, logging approval/rejection, and pushing approved images
+
+- name: Get short Git commit hash when image_tag is not yet set
+  ansible.builtin.command:
+    cmd: git rev-parse --short HEAD
+    chdir: "{{ project_root }}"
+  register: approve_git_short_hash_cmd
+  changed_when: false
+  when: image_tag is not defined or (image_tag | length == 0)
+  tags:
+    - approve
+
+- name: Set image_tag from Git when not already set
+  ansible.builtin.set_fact:
+    image_tag: "{{ approve_git_short_hash_cmd.stdout | trim }}"
+  when: image_tag is not defined or (image_tag | length == 0)
+  tags:
+    - approve
+
+- name: Set candidate image and report path facts
+  ansible.builtin.set_fact:
+    candidate_image: "{{ candidate_image | default(image_name + ':' + image_tag, true) }}"
+    registry_image_ref: "{{ registry_host }}/{{ image_name }}:{{ image_tag }}"
+    trivy_json_report: "{{ trivy_json_report | default(reports_dir + '/trivy-' + image_name + '-' + image_tag + '.json', true) }}"
+    trivy_table_report: "{{ trivy_table_report | default(reports_dir + '/trivy-' + image_name + '-' + image_tag + '.txt', true) }}"
+  tags:
+    - approve
+
+- name: Verify Trivy JSON report exists
+  ansible.builtin.stat:
+    path: "{{ trivy_json_report }}"
+  register: trivy_report_stat
+  tags:
+    - approve
+
+- name: Fail if Trivy JSON report is missing
+  ansible.builtin.fail:
+    msg: >-
+      Trivy JSON report not found at {{ trivy_json_report }}.
+      Run the scan role (--tags scan) before running the approve gate.
+  when: not trivy_report_stat.stat.exists
+  tags:
+    - approve
+
+- name: Ensure reports directory exists for approval log
+  ansible.builtin.file:
+    path: "{{ reports_dir }}"
+    state: directory
+    mode: "0755"
+  tags:
+    - approve
+
+- name: Evaluate Trivy JSON report and record decision in approval_log.csv
+  ansible.builtin.command:
+    cmd: >-
+      python3 {{ role_path }}/files/evaluate_trivy.py
+      "{{ trivy_json_report }}"
+      "{{ approval_log_file }}"
+      "{{ image_name }}"
+      "{{ image_tag }}"
+  register: trivy_eval_cmd
+  changed_when: (trivy_eval_cmd.stdout | from_json).log_changed | bool
+  tags:
+    - approve
+
+- name: Set policy evaluation facts
+  ansible.builtin.set_fact:
+    trivy_eval: "{{ trivy_eval_cmd.stdout | from_json }}"
+  tags:
+    - approve
+
+- name: Fail playbook when image is REJECTED by security policy gate
+  ansible.builtin.fail:
+    msg: >-
+      POLICY GATE REJECTED {{ candidate_image }}: found
+      {{ trivy_eval.fixable_critical }} fixable CRITICAL and
+      {{ trivy_eval.fixable_high }} fixable HIGH vulnerabilities
+      ({{ trivy_eval.severity_counts }}).
+      Review reports at {{ trivy_table_report }} and {{ trivy_json_report }}.
+      Audit log updated at {{ approval_log_file }}.
+  when: trivy_eval.result == "REJECTED"
+  tags:
+    - approve
+
+- name: Inspect source and registry target image IDs
+  ansible.builtin.command:
+    cmd: >-
+      docker image inspect --format '{% raw %}{{ .Id }}{% endraw %}'
+      {{ candidate_image }} {{ registry_image_ref }}
+  register: tag_inspect_cmd
+  changed_when: false
+  failed_when: false
+  tags:
+    - approve
+
+- name: Tag approved image for local registry
+  ansible.builtin.command:
+    cmd: docker tag {{ candidate_image }} {{ registry_image_ref }}
+  when: >-
+    tag_inspect_cmd.rc != 0
+    or (tag_inspect_cmd.stdout_lines | length < 2)
+    or (tag_inspect_cmd.stdout_lines[0] != tag_inspect_cmd.stdout_lines[1])
+  changed_when: true
+  tags:
+    - approve
+
+- name: Push approved image to local registry
+  ansible.builtin.command:
+    cmd: docker push {{ registry_image_ref }}
+  register: docker_push_cmd
+  changed_when: "'Pushed' in docker_push_cmd.stdout"
+  tags:
+    - approve

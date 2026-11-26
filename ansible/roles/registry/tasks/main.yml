@@ -1,0 +1,132 @@
+---
+# Tasks for ensuring a local registry:2 container is running on localhost:5000
+
+- name: Validate registry credentials when authentication is enabled
+  ansible.builtin.fail:
+    msg: >-
+      registry_auth_enabled is true, but credentials are missing.
+      Provide vault_registry_username / vault_registry_password via Ansible Vault
+      or set REGISTRY_USERNAME and REGISTRY_PASSWORD environment variables.
+  when:
+    - registry_auth_enabled | bool
+    - (registry_username | length == 0) or (registry_password | length == 0)
+  tags:
+    - registry
+
+- name: Ensure auth directory exists when registry authentication is enabled
+  ansible.builtin.file:
+    path: "{{ registry_auth_dir }}"
+    state: directory
+    mode: "0700"
+  when: registry_auth_enabled | bool
+  tags:
+    - registry
+
+- name: Check if htpasswd file already exists
+  ansible.builtin.stat:
+    path: "{{ registry_auth_dir }}/htpasswd"
+  register: registry_htpasswd_stat
+  when: registry_auth_enabled | bool
+  tags:
+    - registry
+
+- name: Generate htpasswd file for local registry authentication
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker run --rm --entrypoint htpasswd httpd:2-alpine -Bbn "$REG_USER" "$REG_PASS" > "{{ registry_auth_dir }}/htpasswd"
+    chmod 600 "{{ registry_auth_dir }}/htpasswd"
+  args:
+    executable: /bin/bash
+  environment:
+    REG_USER: "{{ registry_username }}"
+    REG_PASS: "{{ registry_password }}"
+  no_log: true
+  when:
+    - registry_auth_enabled | bool
+    - not registry_htpasswd_stat.stat.exists
+  changed_when: true
+  tags:
+    - registry
+
+- name: Inspect local registry container state
+  ansible.builtin.command:
+    cmd: >-
+      docker inspect
+      --format '{% raw %}{{ .State.Running }}{% endraw %}'
+      {{ registry_container_name }}
+  register: registry_inspect
+  changed_when: false
+  failed_when: false
+  tags:
+    - registry
+
+- name: Start new local registry:2 container (without auth)
+  ansible.builtin.command:
+    cmd: >-
+      docker run -d
+      --name {{ registry_container_name }}
+      --restart unless-stopped
+      -p {{ registry_port }}:5000
+      -v {{ registry_data_volume }}:/var/lib/registry
+      {{ registry_image }}
+  when:
+    - registry_inspect.rc != 0
+    - not (registry_auth_enabled | bool)
+  changed_when: true
+  tags:
+    - registry
+
+- name: Start new local registry:2 container (with htpasswd auth)
+  ansible.builtin.command:
+    cmd: >-
+      docker run -d
+      --name {{ registry_container_name }}
+      --restart unless-stopped
+      -p {{ registry_port }}:5000
+      -v {{ registry_data_volume }}:/var/lib/registry
+      -v {{ registry_auth_dir }}:/auth:ro
+      -e REGISTRY_AUTH=htpasswd
+      -e REGISTRY_AUTH_HTPASSWD_REALM="Registry Realm"
+      -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd
+      {{ registry_image }}
+  when:
+    - registry_inspect.rc != 0
+    - registry_auth_enabled | bool
+  changed_when: true
+  tags:
+    - registry
+
+- name: Start existing stopped local registry container
+  ansible.builtin.command:
+    cmd: docker start {{ registry_container_name }}
+  when:
+    - registry_inspect.rc == 0
+    - (registry_inspect.stdout | trim) != 'true'
+  changed_when: true
+  tags:
+    - registry
+
+- name: Wait for local registry API to become ready
+  ansible.builtin.uri:
+    url: "http://{{ registry_host }}/v2/"
+    method: GET
+    status_code: [200, 401]
+  register: registry_health
+  until: registry_health.status in [200, 401]
+  retries: 10
+  delay: 1
+  changed_when: false
+  tags:
+    - registry
+
+- name: Log in to local registry when credentials are configured
+  ansible.builtin.command:
+    cmd: docker login {{ registry_host }} -u {{ registry_username }} --password-stdin
+    stdin: "{{ registry_password }}"
+  no_log: true
+  when:
+    - registry_auth_enabled | bool
+    - (registry_username | length > 0) and (registry_password | length > 0)
+  changed_when: false
+  tags:
+    - registry
