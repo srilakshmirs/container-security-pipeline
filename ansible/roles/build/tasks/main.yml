@@ -1,0 +1,61 @@
+---
+# Tasks for building the candidate container image tagged with the short Git commit hash
+
+- name: Get short Git commit hash
+  ansible.builtin.command:
+    cmd: git rev-parse --short HEAD
+    chdir: "{{ project_root }}"
+  register: git_short_hash_cmd
+  changed_when: false
+  tags:
+    - build
+
+- name: Set image tag and candidate image facts
+  ansible.builtin.set_fact:
+    image_tag: "{{ git_short_hash_cmd.stdout | trim }}"
+    candidate_image: "{{ image_name }}:{{ git_short_hash_cmd.stdout | trim }}"
+  tags:
+    - build
+
+- name: Verify target Dockerfile exists
+  ansible.builtin.stat:
+    path: "{{ app_dir }}/{{ dockerfile_name }}"
+  register: dockerfile_stat
+  tags:
+    - build
+
+- name: Fail if target Dockerfile is missing
+  ansible.builtin.fail:
+    msg: "Dockerfile not found at {{ app_dir }}/{{ dockerfile_name }}"
+  when: not dockerfile_stat.stat.exists
+  tags:
+    - build
+
+- name: Inspect existing candidate image labels
+  ansible.builtin.command:
+    cmd: >-
+      docker image inspect
+      --format '{% raw %}{{ index .Config.Labels "dockerfile" }}{% endraw %}'
+      {{ candidate_image }}
+  register: existing_image_inspect
+  changed_when: false
+  failed_when: false
+  tags:
+    - build
+
+- name: Build candidate Docker image tagged with short Git commit hash
+  ansible.builtin.command:
+    cmd: >-
+      docker build
+      --file {{ app_dir }}/{{ dockerfile_name }}
+      --label dockerfile={{ dockerfile_name }}
+      --label git.commit={{ image_tag }}
+      --tag {{ candidate_image }}
+      {{ app_dir }}
+  when: >-
+    force_rebuild | default(false) | bool
+    or existing_image_inspect.rc != 0
+    or (existing_image_inspect.stdout | trim) != dockerfile_name
+  changed_when: true
+  tags:
+    - build

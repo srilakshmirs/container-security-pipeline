@@ -1,0 +1,7 @@
+---
+# Default variables for the build role
+project_root: "{{ playbook_dir | dirname }}"
+app_dir: "{{ project_root }}/app"
+image_name: "container-security-demo"
+dockerfile_name: "Dockerfile.clean"
+force_rebuild: false

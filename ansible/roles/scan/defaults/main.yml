@@ -1,0 +1,9 @@
+---
+# Default variables for the scan role
+project_root: "{{ playbook_dir | dirname }}"
+reports_dir: "{{ project_root }}/reports"
+image_name: "container-security-demo"
+trivy_ignore_file: "{{ project_root }}/.trivyignore"
+trivy_severity: "HIGH,CRITICAL"
+trivy_scanners: "vuln"
+trivy_ignore_unfixed: false

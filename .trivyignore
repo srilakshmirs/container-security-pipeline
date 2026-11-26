@@ -1,0 +1,9 @@
+# Trivy accepted-risk ignore list
+# Format:
+#   <CVE-ID>
+# Preceded by a comment explaining the business/technical reason, owner, and review date.
+#
+# Example:
+# # Reason: Utility is not reachable in runtime Flask/Gunicorn container; no fix upstream yet.
+# # Owner: secops | Review by: 2027-03-01
+# CVE-2024-00000

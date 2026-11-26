@@ -1,0 +1,17 @@
+---
+# Global configuration for the Container Image Security Pipeline (Ubuntu local)
+
+project_root: "{{ playbook_dir | dirname }}"
+app_dir: "{{ project_root }}/app"
+reports_dir: "{{ project_root }}/reports"
+
+# Image build settings
+image_name: "container-security-demo"
+dockerfile_name: "Dockerfile.clean"
+force_rebuild: false
+
+# Trivy scan settings
+trivy_ignore_file: "{{ project_root }}/.trivyignore"
+trivy_severity: "HIGH,CRITICAL"
+trivy_scanners: "vuln"
+trivy_ignore_unfixed: false
