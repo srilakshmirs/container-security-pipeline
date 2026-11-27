@@ -1,0 +1,30 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: require-private-registry
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: secure-apps
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: >
+        object.spec.containers.all(c, c.image.startsWith('localhost:5000/')) &&
+        (!has(object.spec.initContainers) ||
+        object.spec.initContainers.all(c, c.image.startsWith('localhost:5000/')))
+      message: "Only images from localhost:5000/ private registry are allowed."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: require-private-registry-binding
+spec:
+  policyName: require-private-registry
+  validationActions:
+    - Deny

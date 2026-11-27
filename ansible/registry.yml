@@ -1,0 +1,9 @@
+
+---
+- name: Start Local Private Docker Registry
+  hosts: local
+  become: false
+  gather_facts: false
+
+  roles:
+    - registry

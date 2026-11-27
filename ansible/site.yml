@@ -1,0 +1,11 @@
+---
+- name: Complete Container Image Security Pipeline
+  hosts: local
+  gather_facts: false
+
+  roles:
+    - role: build
+    - role: scan
+    - role: registry
+    - role: approve
+    - role: deploy

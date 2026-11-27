@@ -1,0 +1,73 @@
+---
+- name: Verify kubectl is available
+  ansible.builtin.command:
+    cmd: kubectl version --client
+  changed_when: false
+  tags:
+    - deploy
+
+- name: Create Kubernetes namespace
+  ansible.builtin.command:
+    cmd: kubectl apply -f {{ k8s_dir }}/namespace.yaml
+  register: namespace_apply
+  changed_when: "'created' in namespace_apply.stdout or 'configured' in namespace_apply.stdout"
+  tags:
+    - deploy
+
+- name: Apply private registry admission policy
+  ansible.builtin.command:
+    cmd: kubectl apply -f {{ k8s_dir }}/admission-policy.yaml
+  register: policy_apply
+  changed_when: "'created' in policy_apply.stdout or 'configured' in policy_apply.stdout"
+  tags:
+    - deploy
+
+- name: Apply Kubernetes Deployment
+  ansible.builtin.command:
+    cmd: kubectl apply -f {{ k8s_dir }}/deployment.yaml
+  register: deployment_apply
+  changed_when: "'created' in deployment_apply.stdout or 'configured' in deployment_apply.stdout"
+  tags:
+    - deploy
+
+- name: Update Deployment to the approved registry image
+  ansible.builtin.command:
+    cmd: >-
+      kubectl set image deployment/{{ deployment_name }}
+      flask-app={{ registry_host }}/{{ image_name }}:{{ image_tag }}
+      -n {{ k8s_namespace }}
+  register: image_update
+  changed_when: "'updated' in image_update.stdout"
+  tags:
+    - deploy
+
+- name: Apply Kubernetes Service
+  ansible.builtin.command:
+    cmd: kubectl apply -f {{ k8s_dir }}/service.yaml
+  register: service_apply
+  changed_when: "'created' in service_apply.stdout or 'configured' in service_apply.stdout"
+  tags:
+    - deploy
+
+- name: Wait for Deployment rollout
+  ansible.builtin.command:
+    cmd: >-
+      kubectl rollout status deployment/{{ deployment_name }}
+      -n {{ k8s_namespace }} --timeout=180s
+  changed_when: false
+  tags:
+    - deploy
+
+- name: Display deployed Pods
+  ansible.builtin.command:
+    cmd: kubectl get pods -n {{ k8s_namespace }} -o wide
+  register: deployed_pods
+  changed_when: false
+  tags:
+    - deploy
+
+- name: Show Kubernetes deployment result
+  ansible.builtin.debug:
+    var: deployed_pods.stdout_lines
+  tags:
+    - deploy

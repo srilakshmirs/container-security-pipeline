@@ -1,0 +1,7 @@
+---
+- name: Build Flask Application Image
+  hosts: local
+  gather_facts: false
+
+  roles:
+    - build

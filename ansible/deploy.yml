@@ -1,0 +1,6 @@
+---
+- name: Deploy Application to Kubernetes
+  hosts: local
+  gather_facts: false
+  roles:
+    - deploy

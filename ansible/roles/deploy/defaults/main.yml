@@ -1,0 +1,6 @@
+---
+project_root: "{{ playbook_dir | dirname }}"
+k8s_dir: "{{ project_root }}/k8s"
+k8s_namespace: "secure-apps"
+deployment_name: "container-security-demo"
+service_name: "container-security-demo"

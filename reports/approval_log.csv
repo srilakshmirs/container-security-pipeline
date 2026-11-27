@@ -1,2 +1,4 @@
 image,tag_digest,timestamp,result,severity_counts
 container-security-demo,679848b@sha256:d129e554f67e6220d7de6c1a0b72f9d0de56b24159e1f4cf661e8a6c6d4da436,2026-11-26T11:10:57Z,REJECTED,CRITICAL=0(fixable:0);HIGH=16(fixable:16);MEDIUM=0;LOW=0
+container-security-demo,cfbd85a@sha256:1246201c0f83af6623abb6b680bfa2a8aeab995fa32b99ede5976c29e4561ca0,2026-11-27T22:49:25Z,REJECTED,CRITICAL=0(fixable:0);HIGH=16(fixable:16);MEDIUM=0;LOW=0
+container-security-demo,cfbd85a@sha256:fca5deefabaa69d3de4e00e0d5c17c3ea22ae74373c8e9a5f180a3fb63b1ea53,2026-11-27T22:51:57Z,APPROVED,CRITICAL=0(fixable:0);HIGH=0(fixable:0);MEDIUM=0;LOW=0
