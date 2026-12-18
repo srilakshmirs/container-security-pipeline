@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Container Image Security Gate Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <header class="header">
+      <div>
+        <p class="eyebrow">Project 35 &middot; Container Image Security Pipeline</p>
+        <h1>Policy Gate Approval Dashboard</h1>
+      </div>
+      <div class="live-status" id="live-status">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="poll-text">Live &middot; Polling every 5s</span>
+      </div>
+    </header>
+
+    <!-- Error banner (hidden unless API request fails) -->
+    <div class="alert-error hidden" id="error-banner" role="alert"></div>
+
+    <!-- 1. Latest Result Banner -->
+    <section class="latest-card is-neutral" id="latest-card" aria-live="polite">
+      <div class="latest-main">
+        <span class="latest-label">Latest Policy Decision</span>
+        <h2 class="latest-verdict" id="latest-verdict">Loading...</h2>
+        <p class="latest-reason" id="latest-reason"></p>
+      </div>
+      <div class="latest-meta" id="latest-meta">
+        <div class="meta-item">
+          <span class="meta-label">Image</span>
+          <span class="meta-value mono" id="latest-image">&mdash;</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Commit Tag</span>
+          <span class="meta-value mono" id="latest-tag">&mdash;</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Scanned At (IST)</span>
+          <span class="meta-value" id="latest-time">&mdash;</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Summary Cards -->
+    <section class="summary-grid" aria-label="Scan Summary">
+      <article class="summary-card">
+        <span class="summary-label">Total Scans</span>
+        <strong class="summary-value" id="total-count">0</strong>
+      </article>
+      <article class="summary-card card-accepted">
+        <span class="summary-label">Accepted</span>
+        <strong class="summary-value" id="accepted-count">0</strong>
+      </article>
+      <article class="summary-card card-rejected">
+        <span class="summary-label">Rejected</span>
+        <strong class="summary-value" id="rejected-count">0</strong>
+      </article>
+    </section>
+
+    <!-- 3. History Table (Newest First) -->
+    <section class="history-section">
+      <div class="section-header">
+        <div>
+          <h2>Scan History</h2>
+          <p class="section-subtitle">Newest scans first &middot; Policy checks fixable CRITICAL and HIGH vulnerabilities</p>
+        </div>
+        <span class="last-checked" id="last-checked"></span>
+      </div>
+
+      <!-- Empty state shown when approval_log.csv is missing or has no rows -->
+      <div class="empty-state hidden" id="empty-state">
+        <p class="empty-title">No scans yet</p>
+        <p class="empty-subtitle">Run the Ansible security pipeline to populate <code>reports/approval_log.csv</code>.</p>
+      </div>
+
+      <div class="table-wrapper" id="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>Commit Tag</th>
+              <th>Short Digest</th>
+              <th>Date &amp; Time (IST)</th>
+              <th>Status</th>
+              <th>CRITICAL (Total / Fixable)</th>
+              <th>HIGH (Total / Fixable)</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="history-body">
+            <!-- Populated dynamically by static/app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

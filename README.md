@@ -10,6 +10,7 @@ Automated DevSecOps pipeline that builds container images, scans them with Trivy
 - `ansible/`: Automation roles (`build`, `scan`, `approve`, `registry`, `deploy`), `inventory/hosts.ini`, `group_vars/all.yml`, and master playbook (`site.yml`)
 - `k8s/`: Kubernetes Deployment, Service, Namespace, and Admission Policy manifests
 - `reports/`: Trivy scan outputs (JSON/table) and `approval_log.csv` audit trail
+- `dashboard/`: Read-only Flask web dashboard for `reports/approval_log.csv` (runs on port `8080`)
 - `docs/`: PRD, architecture diagrams, and test verification screenshots
 
 ---
@@ -161,3 +162,20 @@ This builds the vulnerable image, saves its Trivy reports in `reports/`, logs `R
 - **Trivy Reports**: `reports/trivy-<image_name>-<git_short_hash>.json` and `reports/trivy-<image_name>-<git_short_hash>.txt`
 - **Approval Audit Log**: `reports/approval_log.csv` (columns: `image,tag_digest,timestamp,result,severity_counts`)
 - **Accepted Risks**: Configured in `.trivyignore` (with `# Reason:` comments for each entry)
+
+---
+
+## Dashboard
+
+A lightweight, read-only web dashboard (`dashboard/`) displays the latest policy gate decision (**Accepted** or **Rejected**), summary counts, and scan history from `reports/approval_log.csv` in IST, auto-refreshing every 5 seconds.
+
+### Run Locally on Ubuntu (Port 8080)
+```bash
+sudo apt-get update && sudo apt-get install -y python3-venv
+python3 -m venv dashboard/.venv
+source dashboard/.venv/bin/activate
+pip install -r dashboard/requirements.txt
+python3 dashboard/app.py
+```
+
+Open **http://localhost:8080** in your browser (port `8080` is used so it does not conflict with the private registry or demo app on port `5000`).
